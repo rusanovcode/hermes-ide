@@ -132,6 +132,51 @@ pub const AI_CLI_PROVIDERS: &[(&str, &str)] = &[
     ("kiro", "kiro-cli"),
 ];
 
+const AI_SWITCHER_ROOT: &str = r"C:\AI\ai-switcher";
+
+/// Resolve the environment override needed to run a Claude/Codex account.
+///
+/// `None` means "inherit Hermes' process environment". `Some(None)` means the
+/// provider's account env var must be removed so the CLI uses account 1.
+/// `Some(Some(path))` means set the provider's account env var to `path`.
+pub fn resolve_ai_account_env(
+    provider: &str,
+    account: Option<&str>,
+) -> Option<(&'static str, Option<String>)> {
+    let env_name = match provider {
+        "claude" => "CLAUDE_CONFIG_DIR",
+        "codex" => "CODEX_HOME",
+        _ => return None,
+    };
+
+    let resolved = match account.unwrap_or("active") {
+        "active" => read_ai_switcher_active(provider).unwrap_or_else(|| "acc1".to_string()),
+        "acc1" | "default" => "acc1".to_string(),
+        "acc2" => "acc2".to_string(),
+        _ => "acc1".to_string(),
+    };
+
+    if resolved == "acc2" {
+        let dir = match provider {
+            "claude" => format!(r"{}\auth\claude-acc2", AI_SWITCHER_ROOT),
+            "codex" => format!(r"{}\auth\codex-acc2", AI_SWITCHER_ROOT),
+            _ => return None,
+        };
+        Some((env_name, Some(dir)))
+    } else {
+        Some((env_name, None))
+    }
+}
+
+fn read_ai_switcher_active(provider: &str) -> Option<String> {
+    let path = std::path::Path::new(AI_SWITCHER_ROOT).join("active.json");
+    let raw = std::fs::read_to_string(path).ok()?;
+    let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    json.get(provider)
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+}
+
 /// Check which AI CLI tools are available on the system.
 ///
 /// On macOS/Linux, GUI apps launched from Finder or Dock inherit a minimal

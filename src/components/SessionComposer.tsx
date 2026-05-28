@@ -23,6 +23,7 @@ const CLAUDE_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 import { useAgentInit } from "../agent/useAgentInit";
 import { useAgentPrewarm } from "../agent/useAgentPrewarm";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useI18n } from "../i18n/I18nProvider";
 
 let composerTextarea: HTMLTextAreaElement | null = null;
 
@@ -87,6 +88,7 @@ interface PendingImage {
 }
 
 export function SessionComposer() {
+  const { t } = useI18n();
   const { state, dispatch, switchAgentModel, switchAgentPermissionMode, switchAgentEffort, submitAgentMessage } = useSession();
   const sessionId = state.activeSessionId;
   const session = sessionId ? state.sessions[sessionId] : null;
@@ -946,10 +948,10 @@ export function SessionComposer() {
               type="button"
               className="session-composer-builder-btn"
               onClick={openPromptBuilder}
-              title={`Open prompt builder (${isMac ? "⌘J" : "Ctrl+J"})`}
-              aria-label="Open prompt builder"
+              title={`${t("composer.openPromptBuilder")} (${isMac ? "⌘J" : "Ctrl+J"})`}
+              aria-label={t("composer.openPromptBuilder")}
             >
-              ✨ Builder
+              ✨ {t("composer.builder")}
             </button>
             {/* Ad-hoc shell terminal — opens the same embedded PTY
                 the slash-CLI banner uses, but spawns the user's

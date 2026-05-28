@@ -31,6 +31,7 @@ export function spawnAgentSession(opts: {
    *  for projects the user attaches via the Context Panel — Claude can
    *  read / edit files in any of these in addition to the primary cwd. */
   addDirs?: string[];
+  aiAccount?: string;
   fork?: boolean;
 }): Promise<string> {
   return invoke<string>("spawn_agent_session", opts);

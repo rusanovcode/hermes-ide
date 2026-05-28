@@ -10,7 +10,6 @@ import { getSessions, sshListTmuxSessions, checkAiProviders } from "../api/sessi
 import {
   AI_PROVIDERS,
   getProviderInfo,
-  PERMISSION_MODES,
   PERMISSION_MODE_FLAGS,
   getAvailableModes,
   AI_AGENT_PREFIXES_KEY,
@@ -31,6 +30,7 @@ import {
   SessionCreatorModeStep,
   type SessionCreatorMode,
 } from "./SessionCreatorModeStep";
+import { useI18n } from "../i18n/I18nProvider";
 
 // ─── SSH Connection History ──────────────────────────────────────────
 
@@ -68,6 +68,12 @@ export const CLAUDE_CHANNELS = [
   { id: "plugin:telegram@claude-plugins-official", label: "Telegram", icon: "\u{1F4F1}" },
 ] as const;
 
+const AI_ACCOUNT_OPTIONS = [
+  { id: "active", labelKey: "session.account.active" },
+  { id: "acc1", labelKey: "session.account.acc1" },
+  { id: "acc2", labelKey: "session.account.acc2" },
+] as const;
+
 // Internal step identifiers (not displayed to user).
 //
 // Phase 6 (v1.0.0) inserts a `mode` step as the cardinal Step 1 — every flow
@@ -93,6 +99,9 @@ interface SessionCreatorProps {
 }
 
 export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, onReady }: SessionCreatorProps) {
+  const { t } = useI18n();
+  const permissionShortLabel = (mode: PermissionMode) => t(`permission.${mode}.shortLabel`);
+  const permissionDescription = (mode: PermissionMode) => t(`permission.${mode}.description`);
   // Diagnostic — logs every time React calls the function component
   // body.  Combined with the App.tsx click timestamp, lets us see
   // how long elapses between click and first-render-start.
@@ -106,6 +115,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
   // For terminal mode the user picks an AI provider; for agent mode it's
   // forced to "claude"; for ssh mode it's irrelevant (mode is "terminal").
   const [aiProvider, setAiProvider] = useState<string | null>(initialMode === "agent" ? "claude" : null);
+  const [aiAccount, setAiAccount] = useState<"active" | "acc1" | "acc2">("active");
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [allProjects, setAllProjects] = useState<ProjectOrdered[]>([]);
@@ -563,6 +573,9 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
       const isAgent = mode === "agent";
       // Pass aiProvider only for terminal mode; agent mode is implicitly Claude.
       const providerForCreate = isLocal && !isAgent ? aiProvider || undefined : isAgent ? "claude" : undefined;
+      const accountForCreate = isLocal && providerForCreate && ["claude", "codex"].includes(providerForCreate)
+        ? aiAccount
+        : undefined;
 
       await onCreate({
         label: label || (mode === "ssh" ? sshLabel : undefined),
@@ -570,6 +583,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
         group: selectedGroup || undefined,
         color: selectedColor,
         aiProvider: providerForCreate,
+        aiAccount: accountForCreate,
         // Agent mode skips permission/prefix/suffix entirely.
         autoApprove: isLocal && !isAgent ? (autoApprove || undefined) : undefined,
         permissionMode: isLocal && !isAgent && aiProvider ? permissionMode : undefined,
@@ -624,6 +638,11 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
     []
   );
 
+  const accountProvider = mode === "agent" ? "claude" : aiProvider;
+  const showAiAccountPicker = mode !== "ssh" && (accountProvider === "claude" || accountProvider === "codex");
+  const aiAccountOption = AI_ACCOUNT_OPTIONS.find((opt) => opt.id === aiAccount);
+  const aiAccountLabel = aiAccountOption ? t(aiAccountOption.labelKey) : t("session.account.active");
+
   const selectProviderAndAdvance = (idx: number) => {
     const id = enabledProviders[idx] ?? null;
     setAiProvider(id as string | null);
@@ -674,13 +693,13 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
 
   // Wording helpers — playbook §8 "mode-conditional vocabulary".
   const folderSectionTitle = mode === "agent"
-    ? "Project context"
-    : isShellOnly ? "Working directory" : "Select folders";
+    ? t("session.projectContext")
+    : isShellOnly ? t("session.workingDirectory") : t("session.selectFolders");
   const folderSubtitle = mode === "agent"
-    ? "Claude can work across these folders. The first is the project root."
+    ? t("session.projectContextHint")
     : isShellOnly
-      ? "Your shell will open in this folder."
-      : "The AI can work across all selected folders. The first folder is the working directory.";
+      ? t("session.workingDirectoryHint")
+      : t("session.selectFoldersHint");
 
   return (
     <div
@@ -699,9 +718,9 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
         <div className="session-creator-resize-handle-bottom" onMouseDown={onResizeHeightStart} />
         {/* Header */}
         <div className="session-creator-header">
-          <span className="session-creator-title">New session</span>
-          <span className="session-creator-step">Step {currentStepNumber} of {totalSteps}</span>
-          <button className="close-btn settings-close" onClick={onClose} title="Close" aria-label="Close">x</button>
+          <span className="session-creator-title">{t("session.new")}</span>
+          <span className="session-creator-step">{t("session.step", { current: currentStepNumber, total: totalSteps })}</span>
+          <button className="close-btn settings-close" onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>x</button>
         </div>
 
         {/* Step indicator */}
@@ -731,7 +750,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                   else setStep("projects");
                 }}
               >
-                Continue
+                {t("common.continue")}
               </button>
             </div>
           </div>
@@ -856,13 +875,13 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
               </label>
             </div>
             <div className="session-creator-actions">
-              <button className="session-creator-btn-secondary" onClick={goBack}>Back</button>
+              <button className="session-creator-btn-secondary" onClick={goBack}>{t("common.back")}</button>
               <button
                 className="session-creator-btn-primary"
                 onClick={goNext}
                 disabled={!sshHost.trim()}
               >
-                Next
+                {t("common.next")}
               </button>
             </div>
           </div>
@@ -876,7 +895,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             <input
               ref={searchRef}
               className="command-palette-input"
-              placeholder="Filter folders..."
+                placeholder={t("session.filterFolders")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoComplete="off"
@@ -887,12 +906,12 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             <div className="session-creator-list" ref={listRef}>
               {filtered.length === 0 && !query && (
                 <div className="workspace-empty">
-                  No folders found. Scan a directory below to add one.
+                  {t("session.noFolders")}
                 </div>
               )}
               {filtered.length === 0 && query && (
                 <div className="command-palette-empty">
-                  No folders matching &ldquo;{query}&rdquo;
+                  {t("session.noFoldersMatch", { query })}
                 </div>
               )}
               {filtered.map((project, idx) => (
@@ -955,7 +974,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             <div className="project-picker-footer">
               <input
                 className="workspace-scan-input"
-                placeholder="Path or browse..."
+                placeholder={t("session.pathOrBrowse")}
                 value={scanPath}
                 onChange={(e) => setScanPath(e.target.value)}
                 onKeyDown={(e) => {
@@ -971,37 +990,37 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                 onClick={handleBrowse}
                 disabled={scanning}
               >
-                {scanning ? "..." : "Browse"}
+                {scanning ? "..." : t("common.browse")}
               </button>
               <button
                 className="workspace-scan-btn"
                 onClick={() => scanNewPath(scanPath)}
                 disabled={scanning || !scanPath.trim()}
               >
-                Scan
+                {t("common.scan")}
               </button>
             </div>
             <div className="session-creator-hints">
-              <span><kbd>&uarr;&darr;</kbd> navigate</span>
-              <span><kbd>Space</kbd> {isShellOnly ? "select" : "toggle"}</span>
-              <span><kbd>Enter</kbd> next</span>
-              <span><kbd>Esc</kbd> close</span>
+              <span><kbd>&uarr;&darr;</kbd> {t("common.navigate")}</span>
+              <span><kbd>Space</kbd> {isShellOnly ? t("common.select") : t("common.toggle")}</span>
+              <span><kbd>Enter</kbd> {t("common.next")}</span>
+              <span><kbd>Esc</kbd> {t("common.close").toLowerCase()}</span>
             </div>
             <div className="session-creator-actions">
               <button className="session-creator-btn-secondary" onClick={goBack}>
-                Back
+                {t("common.back")}
               </button>
               <button className="session-creator-btn-secondary" onClick={() => { setSelectedProjectIds([]); goNext(); }}>
-                Skip
+                {t("common.skip")}
               </button>
               <button
                 className="session-creator-btn-primary"
                 onClick={goNext}
                 disabled={checkingGit}
               >
-                {checkingGit ? "Checking..." : isShellOnly
-                  ? "Next"
-                  : `Next (${selectedProjectIds.length} selected)`}
+                {checkingGit ? t("common.checking") : isShellOnly
+                  ? t("common.next")
+                  : t("common.selectedCount", { count: selectedProjectIds.length })}
               </button>
             </div>
           </div>
@@ -1011,9 +1030,9 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
         {step === "branch" && gitProjectIds.length > 0 && (
           <>
             <div className="session-creator-body">
-              <div className="session-creator-section-title">Select branches</div>
+              <div className="session-creator-section-title">{t("session.selectBranches")}</div>
               <div className="session-creator-subtitle">
-                Each project gets its own isolated branch so changes in this session don't affect other sessions.
+                {t("session.selectBranchesHint")}
               </div>
               <div className="session-creator-branch-multi">
                 {selectedProjectIds.map((projectId) => {
@@ -1079,16 +1098,16 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             </div>
             <div className="session-creator-footer-actions">
               <button className="session-creator-btn-secondary" onClick={goBack}>
-                Back
+                {t("common.back")}
               </button>
               <button className="session-creator-btn-secondary" onClick={handleBranchSkipped}>
-                Continue without isolation
+                {t("session.continueWithoutIsolation")}
               </button>
               <button
                 className="session-creator-btn-primary"
                 onClick={goNext}
               >
-                Continue
+                {t("common.continue")}
               </button>
             </div>
           </>
@@ -1232,8 +1251,8 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                 className={`session-creator-provider-card ${aiProvider === null ? "selected" : ""} ${highlightedProviderIndex === enabledProviders.length - 1 ? "selected" : ""}`}
                 onClick={() => { setAiProvider(null); setAutoApprove(false); setSelectedChannels([]); setHighlightedProviderIndex(enabledProviders.length - 1); }}
               >
-                <span className="session-creator-provider-name">Plain shell</span>
-                <span className="session-creator-provider-desc">No AI agent</span>
+                <span className="session-creator-provider-name">{t("session.plainShell")}</span>
+                <span className="session-creator-provider-desc">{t("session.noAiAgent")}</span>
               </button>
             </div>
             {aiProvider && availabilityLoaded && !providerAvailability[aiProvider] && (
@@ -1245,9 +1264,31 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                 <div className="session-creator-install-hint-auth">{getProviderInfo(aiProvider)?.authHint}</div>
               </div>
             )}
+            {showAiAccountPicker && (
+              <div className="session-creator-permission-mode">
+                <div className="session-creator-permission-mode-label">{t("session.account")}</div>
+                <div className="session-creator-permission-mode-pills">
+                  {AI_ACCOUNT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`session-creator-permission-pill${aiAccount === opt.id ? " session-creator-permission-pill-active" : ""}`}
+                      onClick={() => setAiAccount(opt.id)}
+                    >
+                      {t(opt.labelKey)}
+                    </button>
+                  ))}
+                </div>
+                <div className="session-creator-permission-mode-info">
+                  <span className="session-creator-permission-mode-desc">
+                    {t("session.accountHint")}
+                  </span>
+                </div>
+              </div>
+            )}
             {aiProvider && (
               <div className="session-creator-permission-mode">
-                <div className="session-creator-permission-mode-label">Approval Flow</div>
+                <div className="session-creator-permission-mode-label">{t("session.approvalFlow")}</div>
                 <div className="session-creator-permission-mode-pills">
                   {getAvailableModes(aiProvider).map((m) => (
                     <button
@@ -1259,13 +1300,13 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                         setAutoApprove(m === "bypassPermissions");
                       }}
                     >
-                      {PERMISSION_MODES[m].shortLabel}
+                      {permissionShortLabel(m)}
                     </button>
                   ))}
                 </div>
                 <div className="session-creator-permission-mode-info">
                   <span className="session-creator-permission-mode-desc">
-                    {PERMISSION_MODES[permissionMode].description}
+                    {permissionDescription(permissionMode)}
                   </span>
                   {PERMISSION_MODE_FLAGS[aiProvider]?.[permissionMode]?.flag && (
                     <code className="session-creator-permission-mode-flag">
@@ -1277,7 +1318,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             )}
             {aiProvider && (
               <div className="session-creator-custom-suffix">
-                <div className="session-creator-custom-suffix-label">Prefix command</div>
+                <div className="session-creator-custom-suffix-label">{t("session.prefixCommand")}</div>
                 <input
                   type="text"
                   className="session-creator-custom-suffix-input"
@@ -1290,7 +1331,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                   autoCorrect="off"
                 />
                 <span className="session-creator-custom-suffix-hint">
-                  Prepended to the launch command (e.g. <code>caffeinate -i</code>, <code>wsl</code>, <code>nice -n 10</code>).
+                  {t("session.prefixCommandHint")} <code>caffeinate -i</code>, <code>wsl</code>, <code>nice -n 10</code>.
                 </span>
                 {PREFIX_EXAMPLES[PLATFORM].length > 0 && (
                   <div
@@ -1315,7 +1356,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             )}
             {aiProvider && (
               <div className="session-creator-custom-suffix">
-                <div className="session-creator-custom-suffix-label">Custom flags</div>
+                <div className="session-creator-custom-suffix-label">{t("session.customFlags")}</div>
                 <input
                   type="text"
                   className="session-creator-custom-suffix-input"
@@ -1325,7 +1366,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                   placeholder="e.g. --model opus --max-tokens 4096"
                 />
                 <span className="session-creator-custom-suffix-hint">
-                  Appended to the AI agent launch command
+                  {t("session.customFlagsHint")}
                 </span>
               </div>
             )}
@@ -1334,7 +1375,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                 className="session-creator-launch-preview"
                 aria-live="polite"
               >
-                <span className="session-creator-launch-preview-label">Preview</span>
+                <span className="session-creator-launch-preview-label">{t("session.preview")}</span>
                 <code className="session-creator-launch-preview-cmd">
                   {buildLaunchPreview(aiProvider, permissionMode, customPrefix, customSuffix)}
                 </code>
@@ -1342,9 +1383,9 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             )}
             {aiProvider === "claude" && (
               <div className="session-creator-channels">
-                <div className="session-creator-channels-label">Channels</div>
+                <div className="session-creator-channels-label">{t("session.channels")}</div>
                 <div className="session-creator-channels-desc">
-                  Let Claude interact with external services during this session.
+                  {t("session.channelsHint")}
                 </div>
                 <div className="session-creator-channels-list">
                   {CLAUDE_CHANNELS.map((ch) => (
@@ -1368,16 +1409,16 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
               </div>
             )}
             <div className="session-creator-hints">
-              <span><kbd>&uarr;&darr;</kbd><kbd>&larr;&rarr;</kbd> navigate</span>
-              <span><kbd>Enter</kbd> select</span>
-              <span><kbd>Esc</kbd> close</span>
+              <span><kbd>&uarr;&darr;</kbd><kbd>&larr;&rarr;</kbd> {t("common.navigate")}</span>
+              <span><kbd>Enter</kbd> {t("common.select")}</span>
+              <span><kbd>Esc</kbd> {t("common.close").toLowerCase()}</span>
             </div>
             <div className="session-creator-actions">
               <button className="session-creator-btn-secondary" onClick={goBack}>
-                Back
+                {t("common.back")}
               </button>
               <button className="session-creator-btn-primary" onClick={goNext}>
-                Next
+                {t("common.next")}
               </button>
             </div>
           </div>
@@ -1386,16 +1427,16 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
         {/* ── Confirm step ──────────────────────────────────────────── */}
         {step === "confirm" && (
           <div className="session-creator-body">
-            <div className="session-creator-section-title">Confirm</div>
+            <div className="session-creator-section-title">{t("session.confirm")}</div>
             <div className="session-creator-summary">
               {mode === "ssh" ? (
                 <>
                   <div className="session-creator-summary-row">
-                    <span className="session-creator-summary-label">Connection:</span>
+                    <span className="session-creator-summary-label">{t("session.connection")}</span>
                     <span className="session-creator-summary-value">SSH Remote</span>
                   </div>
                   <div className="session-creator-summary-row">
-                    <span className="session-creator-summary-label">Host:</span>
+                    <span className="session-creator-summary-label">{t("session.host")}</span>
                     <span className="session-creator-summary-value">{sshUser ? `${sshUser}@` : ""}{sshHost}{sshPort !== "22" ? `:${sshPort}` : ""}</span>
                   </div>
                   <div className="session-creator-summary-row">
@@ -1407,10 +1448,10 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                 <>
                   <div className="session-creator-summary-row">
                     <span className="session-creator-summary-label">
-                      {mode === "agent" ? "Project context:" : (isShellOnly ? "Folder:" : "Folders:")}
+                      {mode === "agent" ? `${t("session.projectContext")}:` : (isShellOnly ? t("session.folder") : t("session.folders"))}
                     </span>
                     <span className="session-creator-summary-value">
-                      {selectedProjectNames.length > 0 ? selectedProjectNames.join(", ") : "None"}
+                      {selectedProjectNames.length > 0 ? selectedProjectNames.join(", ") : t("common.none")}
                     </span>
                   </div>
                   {Object.keys(branchSelections).length > 0 && (
@@ -1431,21 +1472,27 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                     </div>
                   )}
                   <div className="session-creator-summary-row">
-                    <span className="session-creator-summary-label">Mode:</span>
+                    <span className="session-creator-summary-label">{t("session.mode")}</span>
                     <span className="session-creator-summary-value">
                       {mode === "agent"
-                        ? "Chat with Claude"
+                        ? t("mode.agent.label")
                         : aiProvider
                           ? AI_PROVIDERS.find((p) => p.id === aiProvider)?.label ?? aiProvider
-                          : "Plain shell"}
+                          : t("session.plainShell")}
                       {mode === "terminal" && aiProvider && permissionMode !== "default" && (
-                        <span className="session-creator-summary-flag"> ({PERMISSION_MODES[permissionMode].shortLabel})</span>
+                        <span className="session-creator-summary-flag"> ({permissionShortLabel(permissionMode)})</span>
                       )}
                     </span>
                   </div>
+                  {showAiAccountPicker && (
+                    <div className="session-creator-summary-row">
+                      <span className="session-creator-summary-label">{t("session.account")}:</span>
+                      <span className="session-creator-summary-value">{aiAccountLabel}</span>
+                    </div>
+                  )}
                   {selectedChannels.length > 0 && (
                     <div className="session-creator-summary-row">
-                      <span className="session-creator-summary-label">Channels</span>
+                      <span className="session-creator-summary-label">{t("session.channels")}</span>
                       <span className="session-creator-summary-value">
                         {selectedChannels.map((ch) => CLAUDE_CHANNELS.find((c) => c.id === ch)?.label || ch).join(", ")}
                       </span>
@@ -1457,7 +1504,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             <input
               ref={labelRef}
               className="command-palette-input"
-              placeholder="Session name (optional)"
+              placeholder={t("session.namePlaceholder")}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               onKeyDown={(e) => {
@@ -1470,7 +1517,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             />
             <input
               className="command-palette-input"
-              placeholder="Description (optional)"
+              placeholder={t("session.descriptionPlaceholder")}
               value={description}
               maxLength={120}
               onChange={(e) => setDescription(e.target.value)}
@@ -1485,13 +1532,13 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
 
             {/* Inline project assignment */}
             <div className="session-creator-project-picker">
-              <span className="session-creator-project-picker-label">Project</span>
+              <span className="session-creator-project-picker-label">{t("session.project")}</span>
               <div className="session-creator-project-chips">
                 <button
                   className={`session-creator-project-chip ${selectedGroup === null ? "selected" : ""}`}
                   onClick={() => setSelectedGroup(null)}
                 >
-                  None
+                  {t("common.none")}
                 </button>
                 {existingGroups.map((group) => (
                   <button
@@ -1513,13 +1560,13 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
                     className="session-creator-project-chip session-creator-project-chip-new"
                     onClick={() => { setShowNewProjectInput(true); setNewProjectName(""); }}
                   >
-                    + New
+                    {t("session.newProject")}
                   </button>
                 ) : (
                   <input
                     className="session-creator-project-chip-input"
                     autoFocus
-                    placeholder="Project name..."
+                    placeholder={t("session.projectName")}
                     value={newProjectName}
                     onChange={(e) => setNewProjectName(e.target.value)}
                     onKeyDown={(e) => {
@@ -1559,7 +1606,7 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
 
             {/* Color picker */}
             <div className="session-creator-color-picker">
-              <span className="session-creator-color-picker-label">Color</span>
+              <span className="session-creator-color-picker-label">{t("session.color")}</span>
               <div className="session-creator-color-swatches">
                 <button
                   className={`session-creator-color-swatch session-creator-color-swatch-none ${selectedColor === "" ? "selected" : ""}`}
@@ -1585,9 +1632,9 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             {/* Channels (agent mode shows them here too — playbook §6 spec) */}
             {mode === "agent" && (
               <div className="session-creator-channels">
-                <div className="session-creator-channels-label">Channels</div>
+                <div className="session-creator-channels-label">{t("session.channels")}</div>
                 <div className="session-creator-channels-desc">
-                  Let Claude interact with external services during this session.
+                  {t("session.channelsHint")}
                 </div>
                 <div className="session-creator-channels-list">
                   {CLAUDE_CHANNELS.map((ch) => (
@@ -1612,19 +1659,19 @@ export function SessionCreator({ onClose, onCreate, defaultGroup, initialMode, o
             )}
 
             <div className="session-creator-hints">
-              <span><kbd>Enter</kbd> create</span>
-              <span><kbd>Esc</kbd> close</span>
+              <span><kbd>Enter</kbd> {t("session.createHint")}</span>
+              <span><kbd>Esc</kbd> {t("session.closeHint")}</span>
             </div>
             <div className="session-creator-actions">
               <button className="session-creator-btn-secondary" onClick={goBack}>
-                Back
+                {t("common.back")}
               </button>
               <button
                 className="session-creator-btn-primary"
                 onClick={handleConfirm}
                 disabled={creating}
               >
-                {creating ? "Creating..." : "Create session"}
+                {creating ? t("common.creating") : t("session.createSession")}
               </button>
             </div>
           </div>

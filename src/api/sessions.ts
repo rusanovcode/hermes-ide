@@ -13,6 +13,7 @@ export function createSession(opts: {
   color: string | null;
   workspacePaths: string[] | null;
   aiProvider: string | null;
+  aiAccount?: string | null;
   projectIds: string[] | null;
   autoApprove?: boolean;
   permissionMode?: string | null;

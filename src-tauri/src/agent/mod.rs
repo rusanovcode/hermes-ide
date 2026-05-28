@@ -447,6 +447,7 @@ pub async fn spawn_agent_session(
     permission_mode: Option<String>,
     effort: Option<String>,
     add_dirs: Option<Vec<String>>,
+    ai_account: Option<String>,
     fork: Option<bool>,
 ) -> Result<String, String> {
     let fork = fork.unwrap_or(false);
@@ -550,6 +551,12 @@ pub async fn spawn_agent_session(
     if !use_direct {
         let enriched = enriched_path_var();
         cmd.env("PATH", &enriched);
+    }
+    if let Some((name, value)) = crate::platform::resolve_ai_account_env("claude", ai_account.as_deref()) {
+        match value {
+            Some(path) => cmd.env(name, path),
+            None => cmd.env_remove(name),
+        };
     }
     cmd.current_dir(&plan.working_dir)
         .stdin(Stdio::piped())

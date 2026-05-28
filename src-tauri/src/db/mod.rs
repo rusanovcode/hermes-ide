@@ -2361,6 +2361,7 @@ const VALID_SETTING_KEYS: &[&str] = &[
     "session_creator_panel_height",
     // Appearance
     "theme",
+    "ui_language",
     "ui_scale",
     "font_size",
     "font_family",

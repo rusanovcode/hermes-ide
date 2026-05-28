@@ -194,6 +194,8 @@ pub struct Session {
     pub detected_agent: Option<AgentInfo>,
     pub metrics: SessionMetrics,
     pub ai_provider: Option<String>,
+    #[serde(default)]
+    pub ai_account: Option<String>,
     pub auto_approve: bool,
     pub permission_mode: String,
     /// Command prepended to the AI-agent launch string (e.g. `caffeinate -i`,
@@ -242,6 +244,8 @@ pub struct SessionUpdate {
     pub detected_agent: Option<AgentInfo>,
     pub metrics: SessionMetrics,
     pub ai_provider: Option<String>,
+    #[serde(default)]
+    pub ai_account: Option<String>,
     pub auto_approve: bool,
     pub permission_mode: String,
     #[serde(default)]
@@ -273,6 +277,7 @@ impl From<&Session> for SessionUpdate {
             detected_agent: s.detected_agent.clone(),
             metrics: s.metrics.clone(),
             ai_provider: s.ai_provider.clone(),
+            ai_account: s.ai_account.clone(),
             auto_approve: s.auto_approve,
             permission_mode: s.permission_mode.clone(),
             custom_prefix: s.custom_prefix.clone(),

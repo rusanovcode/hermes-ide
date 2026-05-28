@@ -1564,6 +1564,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 color: saved.color,
                 workspacePaths: null,
                 aiProvider: saved.ai_provider,
+                aiAccount: saved.ai_account ?? null,
                 projectIds: saved.project_ids.length > 0 ? saved.project_ids : null,
                 autoApprove: saved.auto_approve ?? false,
                 permissionMode: saved.permission_mode ?? (saved.auto_approve ? "bypassPermissions" : "default"),
@@ -1602,6 +1603,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                   permissionMode: saved.agent_permission_mode,
                   effort: saved.agent_effort,
                   addDirs: restoredDirs,
+                  aiAccount: saved.ai_account ?? undefined,
                 })
                   .then((uuid) => { claudeUuids.current.set(newSession.id, uuid); })
                   .catch((err) => {
@@ -1810,6 +1812,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         color: opts?.color || null,
         workspacePaths: null,
         aiProvider: opts?.aiProvider || null,
+        aiAccount: opts?.aiAccount || null,
         projectIds: opts?.projectIds || null,
         autoApprove: opts?.autoApprove ?? false,
         permissionMode: opts?.permissionMode || null,
@@ -1849,6 +1852,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           sessionId: session.id,
           workingDir: session.working_directory,
           addDirs: session.workspace_paths,
+          aiAccount: opts?.aiAccount,
         })
           .then((uuid) => { claudeUuids.current.set(session.id, uuid); })
           .catch((err) => {
@@ -2085,6 +2089,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             group: s.group,
             working_directory: s.working_directory,
             ai_provider: s.ai_provider,
+            ai_account: s.ai_account ?? null,
             auto_approve: s.auto_approve ?? false,
             permission_mode: s.permission_mode ?? "default",
             custom_prefix: s.custom_prefix ?? "",
@@ -2202,6 +2207,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           sessionId,
           workingDir: session.working_directory,
           addDirs: session.workspace_paths,
+          aiAccount: session.ai_account ?? undefined,
         });
       } else {
         // Terminal mode: re-issue `create_session` against the backend with
@@ -2213,6 +2219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           color: session.color,
           workspacePaths: session.workspace_paths.length > 0 ? session.workspace_paths : null,
           aiProvider: session.ai_provider,
+          aiAccount: session.ai_account ?? null,
           projectIds: null,
           autoApprove: session.auto_approve,
           permissionMode: session.permission_mode,
@@ -2321,6 +2328,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         permissionMode: nextMode,
         effort: nextEffort,
         addDirs: session.workspace_paths,
+        aiAccount: session.ai_account ?? undefined,
         fork,
       });
       console.log("[respawn] spawn returned uuid:", newUuid, "(prior was:", priorUuid ?? "<none>", ")");

@@ -114,6 +114,7 @@ export interface SessionData {
   detected_agent: AgentInfo | null;
   metrics: SessionMetrics;
   ai_provider: string | null;
+  ai_account?: string | null;
   auto_approve: boolean;
   permission_mode: string;
   /** Command prepended to the AI-agent launch string (e.g. "caffeinate -i",
@@ -158,6 +159,7 @@ export interface CreateSessionOpts {
   workingDirectory?: string;
   restoreFromId?: string;
   aiProvider?: string;
+  aiAccount?: string;
   autoApprove?: boolean;
   permissionMode?: string;
   customPrefix?: string;
@@ -187,6 +189,7 @@ export interface SavedSessionInfo {
   group: string | null;
   working_directory: string;
   ai_provider: string | null;
+  ai_account?: string | null;
   auto_approve: boolean;
   permission_mode: string;
   custom_prefix: string;
@@ -255,6 +258,9 @@ export function validateSavedWorkspace(raw: unknown): SavedWorkspace | null {
     if (typeof si.color !== "string") si.color = "";
     if (typeof si.working_directory !== "string") si.working_directory = "";
     if (typeof si.auto_approve !== "boolean") si.auto_approve = false;
+    if (si.ai_account !== undefined && typeof si.ai_account !== "string") {
+      delete si.ai_account;
+    }
     if (typeof si.permission_mode !== "string") {
       si.permission_mode = si.auto_approve ? "bypassPermissions" : "default";
     }

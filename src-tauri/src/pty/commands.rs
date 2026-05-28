@@ -595,6 +595,7 @@ pub fn create_session(
     color: Option<String>,
     workspace_paths: Option<Vec<String>>,
     ai_provider: Option<String>,
+    ai_account: Option<String>,
     project_ids: Option<Vec<String>>,
     auto_approve: Option<bool>,
     permission_mode: Option<String>,
@@ -692,6 +693,7 @@ pub fn create_session(
             token_history: Vec::new(),
         },
         ai_provider: ai_provider.clone(),
+        ai_account: ai_account.clone(),
         auto_approve: auto_approve.unwrap_or(false),
         permission_mode: permission_mode.unwrap_or_else(|| {
             if auto_approve.unwrap_or(false) {
@@ -956,6 +958,17 @@ pub fn create_session(
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "HERMES-IDE");
+
+    if let Some(ref provider) = ai_provider {
+        if let Some((name, value)) =
+            crate::platform::resolve_ai_account_env(provider, ai_account.as_deref())
+        {
+            match value {
+                Some(path) => cmd.env(name, path),
+                None => cmd.env_remove(name),
+            };
+        }
+    }
 
     // Ensure UTF-8 locale so shells (especially old macOS bash 3.2) treat
     // multi-byte characters correctly.  Without this, readline interprets

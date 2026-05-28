@@ -13,6 +13,13 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { EmptyState } from "../components/EmptyState";
 
+const emptyStateHandlers = {
+  onNew: () => {},
+  onOpenPalette: () => {},
+  onToggleContext: () => {},
+  onRestore: () => {},
+};
+
 // Mock platform helpers so the EmptyState renders without browser/OS sniffing.
 vi.mock("../utils/platform", () => ({
   fmt: (s: string) => s.replace("{mod}", "Cmd+"),
@@ -21,7 +28,7 @@ vi.mock("../utils/platform", () => ({
 describe("EmptyState — workshop-atelier hero (v1.1 redesign)", () => {
   it("renders the new tagline (instrument panel for working with code & agents)", () => {
     const html = renderToString(
-      <EmptyState recentSessions={[]} onNew={() => {}} onRestore={() => {}} />,
+      <EmptyState recentSessions={[]} {...emptyStateHandlers} />,
     );
     expect(html).toContain("instrument panel");
     expect(html).toMatch(/code\s*(&amp;|&)\s*agents/);
@@ -29,7 +36,7 @@ describe("EmptyState — workshop-atelier hero (v1.1 redesign)", () => {
 
   it("does not render the legacy 'AI-native terminal & IDE' tagline", () => {
     const html = renderToString(
-      <EmptyState recentSessions={[]} onNew={() => {}} onRestore={() => {}} />,
+      <EmptyState recentSessions={[]} {...emptyStateHandlers} />,
     );
     expect(html).not.toContain("AI-native terminal");
     expect(html).not.toContain("AI-native development environment");
@@ -47,8 +54,7 @@ describe("EmptyState — workshop-atelier hero (v1.1 redesign)", () => {
             closed_at: "2026-01-01T00:00:00Z",
           } as never,
         ]}
-        onNew={() => {}}
-        onRestore={() => {}}
+        {...emptyStateHandlers}
       />,
     );
     // Index numerals — "I." for the actions, "II." for the logbook.
@@ -58,7 +64,7 @@ describe("EmptyState — workshop-atelier hero (v1.1 redesign)", () => {
 
   it("renders the three primary tiles", () => {
     const html = renderToString(
-      <EmptyState recentSessions={[]} onNew={() => {}} onRestore={() => {}} />,
+      <EmptyState recentSessions={[]} {...emptyStateHandlers} />,
     );
     expect(html).toContain("New session");
     expect(html).toContain("Command palette");
@@ -77,8 +83,7 @@ describe("EmptyState — workshop-atelier hero (v1.1 redesign)", () => {
             closed_at: "2026-01-01T00:00:00Z",
           } as never,
         ]}
-        onNew={() => {}}
-        onRestore={() => {}}
+        {...emptyStateHandlers}
       />,
     );
     // Marginalia numeral (№ 01 with the SERIF italic styling).
